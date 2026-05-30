@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Logster — Personal Lifestyle & Habit Tracker</title>
+  
+  <!-- Modern Meta Tags for SEO & PWA -->
+  <meta name="description" content="Logster is a premium responsive calorie, macro, and habit tracker. Supports audio & text input, Hinglish parsing, daily medication checklists, walk tracking, reading logs, and personalized recommendations to hit your goals.">
+  <meta name="theme-color" content="#f1f5f9">
+  
+  <!-- iOS Safari standalone PWA configurations -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Logster">
+  
+  <!-- Manifest for Home Screen shortcut -->
+  <link rel="manifest" href="manifest.json">
+  
+  <!-- CSS Stylesheet -->
+  <link rel="stylesheet" href="style.css">
+  
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+
+  <!-- Main Application Container -->
+  <div class="app-container">
+    
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="logo-container">
+        <div class="logo-icon">L</div>
+        <div>
+          <h1 class="logo-text">Logster</h1>
+          <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 500;">Your Intelligent Lifestyle & Habit Checklist</span>
+        </div>
+      </div>
+      
+      <!-- Top Navigation/Actions -->
+      <div class="nav-actions">
+        <!-- Date Picker for History Navigation -->
+        <div style="display: flex; align-items: center; gap: 0.5rem; position: relative;">
+          <i id="calendar-icon-trigger" data-lucide="calendar" style="color: var(--text-muted); width: 18px; cursor: pointer;" title="Open Date Calendar"></i>
+          <input type="date" id="date-picker" class="form-select" style="padding: 0.5rem 1rem; font-size: 0.9rem; width: 160px; background-color: rgba(0,0,0,0.02); border-radius: 8px; border: 1px solid var(--border-color); color: var(--text-main);" />
+        </div>
+        
+        <!-- Profile Config Trigger Button -->
+        <button id="btn-edit-profile" class="btn btn-secondary" title="Edit Profile Config">
+          <i data-lucide="user-cog"></i>
+          <span>Profile</span>
+        </button>
+
+        <!-- Logout Button -->
+        <button id="btn-logout" class="btn-logout" title="Log Out of Account">
+          <i data-lucide="log-out" style="width: 15px; height: 15px;"></i>
+          <span>Logout</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Grid Dashboard -->
+    <div class="dashboard-grid">
+      
+      <!-- Right Main Column: Tracker Dashboard, Checklist & Suggestions -->
+      <main class="main-content">
+        
+        <!-- Header status text populated dynamically -->
+        <script>
+          // Quick placeholder check for header sub-title replacement
+          document.querySelector(".logo-container span").id = "header-goal-badge";
+        </script>
+
+        
+        <!-- Quick Log Input Area -->
+        <section class="glass-card">
+          <div class="logging-box">
+            <h2 style="font-size: 1.2rem; display: flex; align-items: center; gap: 0.5rem;">
+              <i data-lucide="plus-circle" style="color: var(--primary);"></i> Log Food or Water
+            </h2>
+            <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: -0.5rem;">
+              Speak in English/Hindi (e.g. "Do roti aur ek bowl dal") or type free-text below:
+            </p>
+            
+            <div class="input-container">
+              <input type="text" id="food-input-field" class="log-input" placeholder="Type here: e.g. 2 eggs, 100g paneer, 2 glass paani...">
+              <div class="mic-btn-container">
+                <button id="btn-record-voice" class="btn-mic" title="Record Food (Hindi/English)">
+                  <i data-lucide="mic" id="mic-icon"></i>
+                </button>
+              </div>
+            </div>
+            
+            <!-- Speech Visualizer -->
+            <div id="voice-wave-container" class="voice-waves" style="display: none;">
+              <div class="voice-wave-bar"></div>
+              <div class="voice-wave-bar"></div>
+              <div class="voice-wave-bar"></div>
+              <div class="voice-wave-bar"></div>
+              <div class="voice-wave-bar"></div>
+              <span style="font-size: 0.8rem; color: var(--text-muted); margin-left: 0.5rem;">Listening... speak now</span>
+            </div>
+
+            <!-- Quick click suggestions -->
+            <div class="examples-pill-container">
+              <span style="font-size: 0.8rem; color: var(--text-muted); align-self: center;">Try saying:</span>
+              <div class="example-pill" onclick="triggerPillLog('2 roti')">"2 roti"</div>
+              <div class="example-pill" onclick="triggerPillLog('ek bowl dal chawal')">"ek bowl dal chawal"</div>
+              <div class="example-pill" onclick="triggerPillLog('do boiled ande')">"do boiled ande"</div>
+              <div class="example-pill" onclick="triggerPillLog('100g paneer bhurji')">"100g paneer"</div>
+              <div class="example-pill" onclick="triggerPillLog('cup of milk tea')">"cup of milk tea"</div>
+              <div class="example-pill" onclick="triggerPillLog('3 glass paani')">"3 glass paani"</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Calories & Macro Donut Circle rings -->
+        <section class="glass-card">
+          <div class="hero-stats-panel">
+            
+            <!-- Main circular rings container -->
+            <div class="macro-ring-wrapper">
+              <!-- Inline SVGs for clean ring charts -->
+              <svg width="180" height="180" viewBox="0 0 180 180" style="transform: rotate(-90deg);">
+                <!-- Track Ring -->
+                <circle cx="90" cy="90" r="75" fill="transparent" stroke="rgba(255,255,255,0.04)" stroke-width="14"></circle>
+                <!-- Active Progress Ring -->
+                <circle id="calorie-progress-ring" cx="90" cy="90" r="75" fill="transparent" stroke="url(#teal-grad)" stroke-width="14" stroke-linecap="round" stroke-dasharray="471.2" stroke-dashoffset="471.2" style="transition: stroke-dashoffset 0.8s ease;"></circle>
+                
+                <!-- Definition of custom gradient -->
+                <defs>
+                  <linearGradient id="teal-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="var(--primary)"></stop>
+                    <stop offset="100%" stop-color="#00a87e"></stop>
+                  </linearGradient>
+                </defs>
+              </svg>
+              
+              <!-- Center Text inside the circular ring -->
+              <div class="macro-ring-text">
+                <span class="macro-ring-value" id="ring-cal-value">0</span>
+                <span class="macro-ring-label" id="ring-cal-label">kcal left</span>
+              </div>
+            </div>
+
+            <!-- Detailed secondary progress rows (Protein, Carbs, Fat, Fibre) -->
+            <div style="flex: 1; display: flex; flex-direction: column; gap: 1rem;">
+              <h3 style="font-size: 1rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.25rem;">Macros Intake Progress</h3>
+              
+              <div class="macro-progress-grid">
+                <!-- Protein -->
+                <div class="macro-progress-card">
+                  <div class="macro-progress-header">
+                    <span>Protein</span>
+                    <span class="macro-color-dot" style="background: var(--purple);"></span>
+                  </div>
+                  <div class="macro-val" id="macro-protein-display">0g</div>
+                  <div style="font-size: 0.75rem; color: var(--text-muted);" id="macro-protein-target">of 0g</div>
+                  <div class="progress-bar-bg">
+                    <div class="progress-bar-fill" id="pb-protein" style="background: var(--purple);"></div>
+                  </div>
+                </div>
+
+                <!-- Carbs -->
+                <div class="macro-progress-card">
+                  <div class="macro-progress-header">
+                    <span>Carbs</span>
+                    <span class="macro-color-dot" style="background: var(--accent);"></span>
+                  </div>
+                  <div class="macro-val" id="macro-carbs-display">0g</div>
+                  <div style="font-size: 0.75rem; color: var(--text-muted);" id="macro-carbs-target">of 0g</div>
+                  <div class="progress-bar-bg">
+                    <div class="progress-bar-fill" id="pb-carbs" style="background: var(--accent);"></div>
+                  </div>
+                </div>
+
+                <!-- Fat -->
+                <div class="macro-progress-card">
+                  <div class="macro-progress-header">
+                    <span>Fat</span>
+                    <span class="macro-color-dot" style="background: var(--pink);"></span>
+                  </div>
+                  <div class="macro-val" id="macro-fat-display">0g</div>
+                  <div style="font-size: 0.75rem; color: var(--text-muted);" id="macro-fat-target">of 0g</div>
+                  <div class="progress-bar-bg">
+                    <div class="progress-bar-fill" id="pb-fat" style="background: var(--pink);"></div>
+                  </div>
+                </div>
+
+                <!-- Fibre -->
+                <div class="macro-progress-card">
+                  <div class="macro-progress-header">
+                    <span>Fibre</span>
+                    <span class="macro-color-dot" style="background: var(--primary);"></span>
+                  </div>
+                  <div class="macro-val" id="macro-fibre-display">0g</div>
+                  <div style="font-size: 0.75rem; color: var(--text-muted);" id="macro-fibre-target">of 30g</div>
+                  <div class="progress-bar-bg">
+                    <div class="progress-bar-fill" id="pb-fibre" style="background: var(--primary);"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </section>
+        <!-- Quick Water Intake Tracker Card -->
+        <section class="glass-card" style="padding: 1.25rem;">
+          <div class="water-control-wrapper" style="margin-bottom: 0;">
+            <div class="water-left">
+              <i data-lucide="glass-water" class="water-icon-blue"></i>
+              <div>
+                <div class="water-amount-large" id="water-display">0 ml</div>
+                <div class="water-sub" id="water-glasses">0 of 12 glasses</div>
+              </div>
+            </div>
+            <div class="water-actions">
+              <button class="btn-water btn-water-minus" id="btn-water-sub" title="Remove glass">-</button>
+              <button class="btn-water" id="btn-water-add" title="Add glass">+</button>
+              <button class="btn-water btn-water-minus" id="btn-water-reset" title="Reset water intake to 0ml" style="display: flex; align-items: center; justify-content: center; background: rgba(225, 29, 72, 0.08); border: 1px solid rgba(225, 29, 72, 0.2); color: var(--danger); width: 36px; height: 36px;">
+                <i data-lucide="rotate-ccw" style="width: 16px;"></i>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Personal Lifestyle & Habit Trackers Section -->
+        <section class="glass-card" id="custom-trackers-section">
+          <div class="checklist-section-title" style="margin-bottom: 1rem;">
+            <div>
+              <h2 style="font-size: 1.25rem; display: flex; align-items: center; gap: 0.5rem;">
+                <i data-lucide="sparkles" style="color: var(--primary); width: 20px;"></i> Habit & Lifestyle Trackers
+              </h2>
+              <span class="checklist-title-desc">Dynamic tracker logs configured specifically to your lifestyle needs.</span>
+            </div>
+            <div id="custom-trackers-ratio" style="font-size: 0.9rem; font-weight: 700; color: var(--primary);">0 Trackers Active</div>
+          </div>
+
+          <div id="custom-trackers-container" class="tracker-grid">
+            <!-- Populated dynamically via JavaScript -->
+          </div>
+        </section>
+
+        <!-- Daily Medicine Checklist Section -->
+        <section class="glass-card">
+          <div class="checklist-section-title">
+            <div>
+              <h2 style="font-size: 1.25rem; display: flex; align-items: center; gap: 0.5rem;">
+                <i data-lucide="pill" style="color: var(--purple); width: 20px;"></i> Daily Medicine Checklist
+              </h2>
+              <span class="checklist-title-desc">Track and check off your daily medications and supplements.</span>
+            </div>
+            <div id="medicine-completion-ratio" style="font-size: 0.9rem; font-weight: 700; color: var(--purple);">0 of 0 Taken</div>
+          </div>
+          
+          <div id="medicine-checklist-container" class="medicine-checklist">
+            <!-- Populated dynamically via JavaScript -->
+          </div>
+        </section>
+
+        <!-- 13-Dimension Nutrient checklist Grid -->
+        <section class="glass-card">
+          <div class="checklist-section-title">
+            <div>
+              <h2>Health & Nutrition Checklist</h2>
+              <span class="checklist-title-desc">Instantly updates target balances. Deficits are highlighted.</span>
+            </div>
+            <div id="checklist-completion-ratio" style="font-size: 0.9rem; font-weight: 700; color: var(--primary);">0 of 13 Met</div>
+          </div>
+          
+          <div class="checklist-grid" id="nutrient-checklist-grid">
+            <!-- 13 checklists generated dynamically via javascript -->
+          </div>
+        </section>
+
+        <!-- Smart Suggestions Panel ("Eat next to hit targets") -->
+        <section class="glass-card">
+          <h2 style="font-size: 1.25rem; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
+            <i data-lucide="sparkles" style="color: var(--primary);"></i> Smart Meal Suggestions
+          </h2>
+          <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.25rem;">
+            Personalized food options calculated from your deepest nutritional deficits right now:
+          </p>
+          
+          <div class="suggestions-box" id="suggestions-container">
+            <!-- Populated via suggestions algorithm -->
+            <div class="empty-state">Log something first to see custom suggestions!</div>
+          </div>
+        </section>
+
+        <!-- Today's Logged Items History List -->
+        <section class="glass-card">
+          <div class="history-header">
+            <h2>Today's Food Journal</h2>
+            <button class="btn btn-danger btn-secondary" style="font-size: 0.8rem; padding: 0.4rem 0.8rem;" id="btn-clear-day">
+              <i data-lucide="trash-2" style="width: 14px;"></i> Clear Day
+            </button>
+          </div>
+          
+          <div class="history-list" id="history-items-container">
+            <!-- Populated with logged entries -->
+            <div class="empty-state">
+              <i data-lucide="clipboard-list" class="empty-state-icon"></i>
+              <p>Your logged items will show up here.</p>
+            </div>
+          </div>
+        </section>
+
+      </main>
+
+    </div>
+  </div>
+
+  <!-- Physical Needs Onboarding Modal Overlay -->
+  <div id="onboarding-modal" class="modal-overlay">
+    <div class="modal-card glass-card">
+      <div style="text-align: center; margin-bottom: 1.5rem;">
+        <div class="logo-icon" style="margin: 0 auto 0.75rem auto;">L</div>
+        <h2 style="font-size: 1.5rem;">Welcome to Logster</h2>
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.25rem;">
+          Let's capture your physical profile to establish perfect calorie & macro targets.
+        </p>
+      </div>
+
+      <form id="onboarding-form">
+        <!-- Name input -->
+        <div class="form-group">
+          <label class="form-label" for="profile-name">Full Name</label>
+          <input type="text" id="profile-name" class="form-input" placeholder="Enter your name" required>
+        </div>
+
+        <div class="form-row">
+          <!-- Age -->
+          <div class="form-group">
+            <label class="form-label" for="profile-age">Age (Years)</label>
+            <input type="number" id="profile-age" class="form-input" min="10" max="100" placeholder="e.g. 28" required>
+          </div>
+          <!-- Sex -->
+          <div class="form-group">
+            <label class="form-label" for="profile-sex">Biological Sex</label>
+            <select id="profile-sex" class="form-select" required>
+              <option value="male">Male</option>
+              <option value="female">Female</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <!-- Weight -->
+          <div class="form-group">
+            <label class="form-label" for="profile-weight">Weight (kg)</label>
+            <input type="number" id="profile-weight" class="form-input" step="0.1" min="30" max="250" placeholder="e.g. 70" required>
+          </div>
+          <!-- Height -->
+          <div class="form-group">
+            <label class="form-label" for="profile-height">Height (cm)</label>
+            <input type="number" id="profile-height" class="form-input" min="100" max="250" placeholder="e.g. 175" required>
+          </div>
+        </div>
+
+        <!-- Activity Level -->
+        <div class="form-group">
+          <label class="form-label" for="profile-activity">Physical Activity Level</label>
+          <select id="profile-activity" class="form-select" required>
+            <option value="sedentary">Sedentary (Little or no exercise)</option>
+            <option value="light">Lightly Active (Light exercise 1-3 days/week)</option>
+            <option value="moderate" selected>Moderately Active (Moderate exercise 3-5 days/week)</option>
+            <option value="active">Very Active (Hard exercise 6-7 days/week)</option>
+            <option value="extreme">Extremely Active (Twice daily training, heavy physical job)</option>
+          </select>
+        </div>
+
+        <!-- Fitness Goal -->
+        <div class="form-group">
+          <label class="form-label" for="profile-goal">Fitness Goal</label>
+          <select id="profile-goal" class="form-select" required>
+            <option value="cut">Fat Loss / Cutting (-400 kcal deficit)</option>
+            <option value="maintain" selected>Maintain Weight / Balance (TDEE)</option>
+            <option value="bulk">Muscle Gain / Bulking (+400 kcal surplus)</option>
+          </select>
+        </div>
+
+        <!-- Daily Medications Configuration -->
+        <div class="modal-medicines-section">
+          <h3 class="modal-med-title">
+            <i data-lucide="pill" style="color: var(--purple); width: 18px;"></i>
+            <span>Daily Medicine Config</span>
+          </h3>
+          <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.75rem; margin-top: -0.25rem;">
+            List any daily pills, supplements, or medicines you want to track on your dashboard checklist.
+          </p>
+          
+          <div class="form-row" style="margin-bottom: 0.5rem;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label class="form-label" for="medicine-name-input" style="font-size: 0.75rem;">Medicine Name</label>
+              <input type="text" id="medicine-name-input" class="form-input" placeholder="e.g. Vitamin D3" style="padding: 0.6rem 0.85rem; font-size: 0.9rem;">
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label class="form-label" for="medicine-dosage-input" style="font-size: 0.75rem;">Dosage / Timing</label>
+              <input type="text" id="medicine-dosage-input" class="form-input" placeholder="e.g. 1 pill, morning" style="padding: 0.6rem 0.85rem; font-size: 0.9rem;">
+            </div>
+          </div>
+          
+          <button type="button" id="btn-add-medicine" class="btn btn-secondary" style="width: 100%; padding: 0.5rem; font-size: 0.85rem; display: flex; align-items: center; justify-content: center; gap: 0.25rem; background: rgba(124, 58, 237, 0.06); border: 1px solid rgba(124, 58, 237, 0.15); color: var(--purple); margin-top: 0.5rem;">
+            <i data-lucide="plus" style="width: 16px;"></i> Add Medicine
+          </button>
+          
+          <!-- Medicines List -->
+          <div id="modal-medicines-list" class="modal-med-list">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+
+        <!-- Custom Lifestyle Trackers Configuration -->
+        <div class="modal-trackers-section">
+          <h3 class="modal-tracker-title">
+            <i data-lucide="sparkles" style="color: var(--primary); width: 18px;"></i>
+            <span>Custom Habit & Lifestyle Trackers</span>
+          </h3>
+          <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.75rem; margin-top: -0.25rem;">
+            Create custom checkbox trackers (e.g. Gym check-in) or counter trackers (e.g. Step counter).
+          </p>
+
+          <div class="form-row" style="margin-bottom: 0.5rem;">
+            <div class="form-group" style="margin-bottom: 0; grid-column: span 2;">
+              <label class="form-label" for="tracker-name-input" style="font-size: 0.75rem;">Tracker Label</label>
+              <input type="text" id="tracker-name-input" class="form-input" placeholder="e.g. Gym Session, Daily Reading" style="padding: 0.6rem 0.85rem; font-size: 0.9rem;">
+            </div>
+          </div>
+          
+          <div class="form-row" style="margin-bottom: 0.5rem;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label class="form-label" for="tracker-type-select" style="font-size: 0.75rem;">Log Type</label>
+              <select id="tracker-type-select" class="form-select" style="padding: 0.6rem 0.85rem; font-size: 0.9rem;">
+                <option value="checkbox">Checkbox Checklist</option>
+                <option value="counter">Numeric Counter</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;" id="tracker-unit-group">
+              <label class="form-label" for="tracker-unit-input" style="font-size: 0.75rem;">Unit & Target</label>
+              <div style="display: flex; gap: 0.35rem;">
+                <input type="text" id="tracker-unit-input" class="form-input" placeholder="e.g. steps, mins" style="padding: 0.6rem 0.85rem; font-size: 0.9rem; flex: 1;" disabled>
+                <input type="number" id="tracker-target-input" class="form-input" placeholder="10000" style="padding: 0.6rem 0.85rem; font-size: 0.9rem; width: 80px;" disabled>
+              </div>
+            </div>
+          </div>
+          
+          <button type="button" id="btn-add-tracker" class="btn btn-secondary" style="width: 100%; padding: 0.5rem; font-size: 0.85rem; display: flex; align-items: center; justify-content: center; gap: 0.25rem; background: rgba(0, 156, 115, 0.06); border: 1px solid rgba(0, 156, 115, 0.15); color: var(--primary); margin-top: 0.5rem;">
+            <i data-lucide="plus" style="width: 16px;"></i> Add Custom Tracker
+          </button>
+          
+          <!-- Custom Trackers List -->
+          <div id="modal-trackers-list" class="modal-trackers-list">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+
+        <!-- Submit Buttons -->
+        <div style="display: flex; gap: 1rem; margin-top: 1.5rem; justify-content: flex-end;">
+          <button type="button" class="btn btn-secondary" id="btn-close-onboarding" style="display: none;">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-profile">Establish Target Needs</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Dynamic Multi-User Authentication Modal Overlay -->
+  <div id="auth-modal" class="auth-overlay">
+    <div class="auth-card glass-card">
+      <div style="text-align: center; margin-bottom: 1.5rem;">
+        <div class="logo-icon" style="margin: 0 auto 0.75rem auto; width: 48px; height: 48px; font-size: 1.75rem;">L</div>
+        <h2 style="font-size: 1.65rem;" id="auth-title">Log in to Logster</h2>
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.25rem;" id="auth-subtitle">
+          Your personal health, lifestyle, and habit checklist.
+        </p>
+      </div>
+
+      <form id="auth-form">
+        <!-- Username input -->
+        <div class="form-group">
+          <label class="form-label" for="auth-username">Username</label>
+          <input type="text" id="auth-username" class="form-input" placeholder="e.g. tejas" required>
+        </div>
+
+        <!-- Password input -->
+        <div class="form-group" style="margin-bottom: 1.5rem;">
+          <label class="form-label" for="auth-password">Password</label>
+          <input type="password" id="auth-password" class="form-input" placeholder="••••••••" required>
+        </div>
+
+        <!-- Submit Button -->
+        <button type="submit" id="btn-auth-submit" class="btn btn-primary" style="width: 100%; padding: 0.85rem; font-size: 1rem;">
+          Log In
+        </button>
+
+        <!-- Toggle Auth Mode Link -->
+        <div style="text-align: center; margin-top: 1.25rem; font-size: 0.85rem; color: var(--text-muted);">
+          <span id="auth-toggle-text">Don't have an account?</span>
+          <span id="link-toggle-auth" class="auth-toggle-link">Sign Up</span>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Toast Notification Banner -->
+  <div id="toast-banner" class="toast-notification">
+    <i data-lucide="check-circle" style="color: var(--primary); width: 20px;"></i>
+    <span id="toast-text">Success!</span>
+  </div>
+
+  <!-- Modular Scripts -->
+  <script src="foods.js"></script>
+  <script src="parser.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
