@@ -43,6 +43,9 @@ function getUserKey(baseKey) {
 }
 
 function initApp() {
+  // Setup Event Listeners at the start so that forms, overlays, and controls are active
+  setupEventListeners();
+
   // Check for active session
   const currentSession = localStorage.getItem("logster_current_session");
   if (currentSession) {
@@ -144,8 +147,7 @@ function initApp() {
   // Load state logs for active date
   loadDayData(state.selectedDate);
 
-  // Setup Event Listeners
-  setupEventListeners();
+  // Event listeners bound at the start of initApp
 
   // Sync date picker
   syncDatePicker();
