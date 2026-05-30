@@ -1462,4 +1462,346 @@ h1, h2, h3, h4 {
   }
 }
 
+/* ==========================================================================
+   DAILY SCHEDULE & REMINDERS STYLING
+   ========================================================================== */
+
+.reminders-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.25rem;
+  margin-top: 0.5rem;
+  position: relative;
+}
+
+.reminder-timeline-item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  position: relative;
+}
+
+.reminder-timeline-left {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 75px;
+  flex-shrink: 0;
+  position: relative;
+  height: 50px;
+  justify-content: center;
+}
+
+.reminder-timeline-time {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-main);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.reminder-timeline-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  margin-top: 0.25rem;
+  border: 2px solid var(--bg-card);
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.4);
+  position: relative;
+  z-index: 2;
+}
+
+/* Connect line between timeline items */
+.reminder-timeline-item:not(:last-child) .reminder-timeline-left::after {
+  content: "";
+  position: absolute;
+  top: calc(50% + 12px);
+  bottom: -28px;
+  left: calc(50% - 1px);
+  width: 2px;
+  background: var(--border-color);
+  z-index: 1;
+}
+
+.reminder-timeline-content {
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--accent);
+  background: rgba(0, 0, 0, 0.02);
+  border-radius: 12px;
+  border-top: 1px solid var(--border-color);
+  border-right: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+  transition: all 0.3s ease;
+}
+
+.reminder-timeline-item.completed .reminder-timeline-dot {
+  background: var(--primary);
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.4);
+}
+
+.reminder-timeline-item.completed .reminder-timeline-content {
+  border-left-color: var(--primary);
+  background: rgba(16, 185, 129, 0.03);
+  opacity: 0.85;
+}
+
+.reminder-timeline-item.disabled {
+  opacity: 0.5;
+}
+
+.reminder-timeline-item.disabled .reminder-timeline-dot {
+  background: var(--text-muted);
+  box-shadow: none;
+}
+
+.reminder-timeline-item.disabled .reminder-timeline-content {
+  border-left-color: var(--text-muted);
+}
+
+.reminder-timeline-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.reminder-timeline-name {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--text-main);
+}
+
+.reminder-timeline-type {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.reminder-timeline-status-badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.2rem 0.5rem;
+  border-radius: 8px;
+}
+
+.reminder-timeline-status-badge.met {
+  background: rgba(16, 185, 129, 0.08);
+  color: var(--primary);
+}
+
+.reminder-timeline-status-badge.pending {
+  background: rgba(245, 158, 11, 0.08);
+  color: var(--accent);
+}
+
+.reminder-timeline-status-badge.off {
+  background: rgba(100, 116, 139, 0.08);
+  color: var(--text-muted);
+}
+
+/* Modals reminders list section inside reminders configuration bottom-sheet */
+.modal-reminders-list-section {
+  margin-top: 1.5rem;
+  border-top: 1px solid var(--border-color);
+  padding-top: 1.25rem;
+}
+
+.modal-reminder-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  background: rgba(0, 0, 0, 0.02);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  margin-bottom: 0.5rem;
+  transition: all 0.3s ease;
+}
+
+.modal-reminder-item:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.modal-reminder-item-left {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.modal-reminder-item-time {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--accent);
+  background: rgba(245, 158, 11, 0.08);
+  padding: 0.25rem 0.5rem;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.modal-reminder-item-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.modal-reminder-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.modal-reminder-toggle-active {
+  transition: transform 0.2s ease;
+}
+
+.modal-reminder-toggle-active:hover {
+  transform: scale(1.15);
+}
+
+.modal-reminder-delete {
+  background: transparent;
+  border: none;
+  color: var(--danger);
+  cursor: pointer;
+  padding: 0.25rem;
+  transition: transform 0.2s ease;
+}
+
+.modal-reminder-delete:hover {
+  transform: scale(1.15);
+}
+
+/* Priority Alert Modal Overlay (Audio-Visual system alerts) */
+.alert-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(15, 23, 42, 0.5);
+  backdrop-filter: blur(16px);
+  z-index: 2000; /* Priority backdrop */
+  display: flex;
+  align-items: flex-end; /* iPhone slide-up sheet style on mobile */
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s ease;
+}
+
+.alert-overlay.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.alert-card {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.98);
+  border-radius: 24px 24px 0 0;
+  border-top: 1px solid rgba(245, 158, 11, 0.2);
+  box-shadow: 0 -10px 25px rgba(0, 0, 0, 0.1), var(--shadow-neon);
+  padding: 2.25rem 2rem;
+  text-align: center;
+  transform: translateY(100%);
+  transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.15);
+}
+
+.alert-overlay.active .alert-card {
+  transform: translateY(0);
+}
+
+.alert-bell-container {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: rgba(245, 158, 11, 0.08);
+  border: 2px solid rgba(245, 158, 11, 0.2);
+  margin-bottom: 1.25rem;
+  color: var(--accent);
+}
+
+.alert-bell-icon {
+  width: 36px;
+  height: 36px;
+  animation: bell-ring 2s infinite ease-in-out;
+}
+
+@keyframes bell-ring {
+  0%, 100% { transform: rotate(0deg); }
+  5%, 15%, 25%, 35% { transform: rotate(12deg); }
+  10%, 20%, 30% { transform: rotate(-12deg); }
+  40%, 95% { transform: rotate(0deg); }
+}
+
+@media (min-width: 576px) {
+  .alert-overlay {
+    align-items: center; /* center on desktop/tablet */
+  }
+
+  .alert-card {
+    max-width: 400px;
+    width: 90%;
+    border-radius: 24px;
+    border: 1px solid rgba(245, 158, 11, 0.2);
+    transform: scale(0.9);
+    margin: auto;
+    transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1), var(--shadow-neon);
+  }
+
+  .alert-overlay.active .alert-card {
+    transform: scale(1);
+  }
+}
+
+/* ==========================================================================
+   COLLAPSIBLE WIDGET STYLING
+   ========================================================================== */
+
+.collapsible-section {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.collapsible-trigger {
+  user-select: none;
+}
+
+.collapse-icon {
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  color: var(--primary);
+  width: 20px;
+  height: 20px;
+}
+
+.collapsible-section.collapsed .collapse-icon {
+  transform: rotate(-90deg);
+}
+
+.collapsible-content {
+  max-height: 1000px;
+  opacity: 1;
+  overflow: hidden;
+  transition: max-height 0.4s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease, padding 0.3s ease, margin 0.3s ease;
+}
+
+.collapsible-section.collapsed .collapsible-content {
+  max-height: 0 !important;
+  opacity: 0;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  pointer-events: none;
+}
+
+
 

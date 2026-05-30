@@ -10,7 +10,9 @@ let state = {
   takenMedicines: [],   // Medicines taken for active date (list of medicine IDs)
   customTrackers: [],   // Definitions of custom lifestyle/habit trackers
   customLogs: {},       // Logged values/checked status for custom trackers on active date
-  availableDays: []     // List of all days tracked in history
+  availableDays: [],    // List of all days tracked in history
+  reminders: [],        // Scheduled reminders list: [{ id, targetId, targetType, targetName, time, active }]
+  triggeredReminders: {} // Alarm triggered logs map for today: { [YYYY-MM-DD_reminderId]: true }
 };
 
 // 2. Constants & targets definitions
@@ -144,6 +146,10 @@ function initApp() {
   const savedTrackers = localStorage.getItem(getUserKey("trackers"));
   state.customTrackers = savedTrackers ? JSON.parse(savedTrackers) : [];
 
+  // Load reminders definitions
+  const savedReminders = localStorage.getItem(getUserKey("reminders"));
+  state.reminders = savedReminders ? JSON.parse(savedReminders) : [];
+
   // Load state logs for active date
   loadDayData(state.selectedDate);
 
@@ -154,6 +160,12 @@ function initApp() {
 
   // Render everything
   renderAll();
+
+  // Start daily schedule reminders check engine
+  startReminderEngine();
+
+  // Initialize PWA Push Notifications
+  initPushNotifications();
 }
 
 // Helper to get robust YYYY-MM-DD in local time
@@ -180,6 +192,10 @@ function loadDayData(dateStr) {
   // Load custom trackers daily values log
   const savedCustomLogs = localStorage.getItem(getUserKey(`custom_${dateStr}`));
   state.customLogs = savedCustomLogs ? JSON.parse(savedCustomLogs) : {};
+
+  // Load triggered reminders for active date
+  const savedTriggered = localStorage.getItem(getUserKey(`triggered_reminders_${dateStr}`));
+  state.triggeredReminders = savedTriggered ? JSON.parse(savedTriggered) : {};
 }
 
 function saveDayData() {
@@ -187,6 +203,7 @@ function saveDayData() {
   localStorage.setItem(getUserKey(`water_${state.selectedDate}`), state.waterIntake.toString());
   localStorage.setItem(getUserKey(`medicines_${state.selectedDate}`), JSON.stringify(state.takenMedicines));
   localStorage.setItem(getUserKey(`custom_${state.selectedDate}`), JSON.stringify(state.customLogs));
+  localStorage.setItem(getUserKey(`triggered_reminders_${state.selectedDate}`), JSON.stringify(state.triggeredReminders));
 }
 
 // --- PROFILE & TARGETS COMPUTATION ---
@@ -536,6 +553,9 @@ function renderAll() {
 
   // F. Render Medicine Checklist
   renderMedicineChecklist();
+
+  // F2. Render Schedule Reminders Timeline
+  renderRemindersTimeline();
 
   // G. Render Water Card
   const waterGlasses = Math.round(state.waterIntake / 250);
@@ -977,6 +997,24 @@ function setupEventListeners() {
     micBtn.title = "Voice recognition not supported in this browser.";
   }
 
+  // Food Journal Collapsible Toggle
+  const journalSection = document.getElementById("food-journal-section");
+  const journalToggleBtn = document.getElementById("journal-toggle-btn");
+  if (journalSection && journalToggleBtn) {
+    const isCollapsed = localStorage.getItem("logster_journal_collapsed") === "true";
+    if (isCollapsed) {
+      journalSection.classList.add("collapsed");
+    }
+
+    const headerLeft = journalToggleBtn.firstElementChild;
+    if (headerLeft) {
+      headerLeft.addEventListener("click", () => {
+        const currentlyCollapsed = journalSection.classList.toggle("collapsed");
+        localStorage.setItem("logster_journal_collapsed", currentlyCollapsed);
+      });
+    }
+  }
+
   // Clear day logs
   document.getElementById("btn-clear-day").addEventListener("click", () => {
     if (confirm("Are you sure you want to clear all logged food items and medicines checked for today?")) {
@@ -1153,6 +1191,83 @@ function setupEventListeners() {
 
       renderTempTrackers();
       showToast(`Added tracker: ${nameVal}`);
+    });
+  }
+
+  // --- SCHEDULE & REMINDERS EVENT LISTENERS ---
+  const btnManageReminders = document.getElementById("btn-manage-reminders");
+  if (btnManageReminders) {
+    btnManageReminders.addEventListener("click", () => {
+      showRemindersManagerModal();
+    });
+  }
+
+  const btnCloseRemindersManager = document.getElementById("btn-close-reminders-manager");
+  if (btnCloseRemindersManager) {
+    btnCloseRemindersManager.addEventListener("click", () => {
+      hideRemindersManagerModal();
+    });
+  }
+
+  // Add Reminder button
+  const btnAddReminder = document.getElementById("btn-add-reminder");
+  if (btnAddReminder) {
+    btnAddReminder.addEventListener("click", () => {
+      const select = document.getElementById("reminder-target-select");
+      const timeInput = document.getElementById("reminder-time-input");
+      
+      if (!select || !timeInput) return;
+      
+      const selectedIndex = select.selectedIndex;
+      if (selectedIndex <= 0) {
+        showToast("Please select a medicine or custom tracker to schedule.", true);
+        return;
+      }
+      
+      const timeVal = timeInput.value;
+      if (!timeVal) {
+        showToast("Please enter a valid reminder time.", true);
+        return;
+      }
+      
+      const selectedOption = select.options[selectedIndex];
+      const targetId = selectedOption.value;
+      const targetType = selectedOption.dataset.type;
+      const targetName = selectedOption.dataset.name;
+      
+      // Check if this combination already exists
+      const exists = state.reminders.some(r => r.targetId === targetId && r.time === timeVal);
+      if (exists) {
+        showToast(`A reminder for "${targetName}" at ${formatTimeAMPM(timeVal)} already exists.`, true);
+        return;
+      }
+      
+      const newReminder = {
+        id: "rem_" + Date.now() + Math.random().toString(36).substr(2, 5),
+        targetId,
+        targetType,
+        targetName,
+        time: timeVal,
+        active: true
+      };
+      
+      state.reminders.push(newReminder);
+      saveReminders();
+      renderRemindersManagerList();
+      renderAll();
+      showToast(`Reminder set for ${targetName} at ${formatTimeAMPM(timeVal)}!`);
+    });
+  }
+
+  // Push Notifications Toggle click listener
+  const btnTogglePush = document.getElementById("btn-toggle-push");
+  if (btnTogglePush) {
+    btnTogglePush.addEventListener("click", () => {
+      if (isPushSubscribed) {
+        unsubscribeUserFromPush();
+      } else {
+        subscribeUserToPush();
+      }
     });
   }
 }
@@ -1508,4 +1623,649 @@ function renderTempTrackers() {
   });
 
   lucide.createIcons();
+}
+
+// --- DAILY SCHEDULE & REMINDERS CONTROLLER ---
+
+function saveReminders() {
+  localStorage.setItem(getUserKey("reminders"), JSON.stringify(state.reminders));
+}
+
+// 1. Audio Synthesis Engines (Zero-dependency Web Audio API)
+function playReminderChime() {
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return;
+    const ctx = new AudioContext();
+    
+    // Play two-tone major third E5 and G#5 chime
+    const playTone = (freq, time, duration) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, time);
+      
+      gain.gain.setValueAtTime(0, time);
+      gain.gain.linearRampToValueAtTime(0.15, time + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+      
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      
+      osc.start(time);
+      osc.stop(time + duration);
+    };
+
+    const now = ctx.currentTime;
+    playTone(659.25, now, 0.8);
+    playTone(830.61, now + 0.15, 0.8);
+  } catch (e) {
+    console.error("Audio Synthesis error:", e);
+  }
+}
+
+function playSuccessChime() {
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return;
+    const ctx = new AudioContext();
+    
+    const playTone = (freq, time, duration) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, time);
+      
+      gain.gain.setValueAtTime(0, time);
+      gain.gain.linearRampToValueAtTime(0.2, time + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+      
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      
+      osc.start(time);
+      osc.stop(time + duration);
+    };
+
+    const now = ctx.currentTime;
+    playTone(523.25, now, 0.25);
+    playTone(659.25, now + 0.08, 0.25);
+    playTone(783.99, now + 0.16, 0.25);
+    playTone(1046.50, now + 0.24, 0.35);
+  } catch (e) {
+    console.error("Audio Synthesis error:", e);
+  }
+}
+
+// 2. Real-Time Clock Checking Engine
+function startReminderEngine() {
+  checkReminders();
+  setInterval(checkReminders, 15000);
+}
+
+function checkReminders() {
+  if (!state.currentUser || !state.profile) return;
+  
+  const now = new Date();
+  const actualDateStr = getLocalDateString(now);
+  const currentHHMM = now.toTimeString().substring(0, 5);
+  
+  let triggeredMap = {};
+  if (state.selectedDate === actualDateStr) {
+    triggeredMap = state.triggeredReminders;
+  } else {
+    const saved = localStorage.getItem(getUserKey(`triggered_reminders_${actualDateStr}`));
+    triggeredMap = saved ? JSON.parse(saved) : {};
+  }
+  
+  const reminders = state.reminders || [];
+  reminders.forEach(reminder => {
+    if (reminder.active === false) return;
+    
+    if (reminder.time === currentHHMM) {
+      const triggerKey = `${actualDateStr}_${reminder.id}`;
+      
+      if (!triggeredMap[triggerKey]) {
+        triggeredMap[triggerKey] = true;
+        
+        if (state.selectedDate === actualDateStr) {
+          state.triggeredReminders = triggeredMap;
+          saveDayData();
+        } else {
+          localStorage.setItem(getUserKey(`triggered_reminders_${actualDateStr}`), JSON.stringify(triggeredMap));
+        }
+        
+        // Send Web Push notification (for background device sync!)
+        fetch('/api/trigger-push', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            username: state.currentUser || 'guest',
+            title: `Logster Reminder: ${reminder.targetName} 🔔`,
+            body: reminder.targetType === 'medicine' ? `Time for your daily dosage timings!` : `Routine reminder: ${reminder.targetName}`
+          })
+        }).catch(e => console.warn('Push alert skipped (offline):', e));
+        
+        triggerReminderAlert(reminder);
+      }
+    }
+  });
+}
+
+// 3. UI Alert and Completing actions
+function triggerReminderAlert(reminder) {
+  playReminderChime();
+  showDesktopNotification(reminder);
+  
+  const modal = document.getElementById("reminder-alert-modal");
+  const targetLabel = document.getElementById("reminder-alert-target");
+  const dosageLabel = document.getElementById("reminder-alert-dosage");
+  const compBtn = document.getElementById("btn-reminder-alert-complete");
+  const snoozeBtn = document.getElementById("btn-reminder-alert-snooze");
+  
+  if (!modal || !targetLabel) return;
+  
+  targetLabel.textContent = reminder.targetName;
+  
+  if (reminder.targetType === "medicine") {
+    const medicines = (state.profile && state.profile.medicines) ? state.profile.medicines : [];
+    const med = medicines.find(m => m.id === reminder.targetId);
+    dosageLabel.textContent = med ? `Dosage: ${med.dosage}` : "Daily Medicine Timing";
+  } else {
+    const tracker = state.customTrackers.find(t => t.id === reminder.targetId);
+    if (tracker) {
+      dosageLabel.textContent = tracker.type === "counter" 
+        ? `Target: ${tracker.target} ${tracker.unit}` 
+        : "Checklist Habit";
+    } else {
+      dosageLabel.textContent = "Custom Lifestyle Habit";
+    }
+  }
+  
+  // Re-bind listeners without duplicates
+  const newCompBtn = compBtn.cloneNode(true);
+  compBtn.parentNode.replaceChild(newCompBtn, compBtn);
+  newCompBtn.addEventListener("click", () => {
+    completeReminderAction(reminder);
+    modal.classList.remove("active");
+  });
+  
+  const newSnoozeBtn = snoozeBtn.cloneNode(true);
+  snoozeBtn.parentNode.replaceChild(newSnoozeBtn, snoozeBtn);
+  newSnoozeBtn.addEventListener("click", () => {
+    modal.classList.remove("active");
+    showToast("Reminder dismissed.");
+  });
+  
+  modal.classList.add("active");
+}
+
+function completeReminderAction(reminder) {
+  const actualDateStr = getLocalDateString(new Date());
+  let targetMeds = state.takenMedicines;
+  let targetCustomLogs = state.customLogs;
+  const isToday = (state.selectedDate === actualDateStr);
+  
+  if (!isToday) {
+    const savedMeds = localStorage.getItem(getUserKey(`medicines_${actualDateStr}`));
+    targetMeds = savedMeds ? JSON.parse(savedMeds) : [];
+    
+    const savedCustomLogs = localStorage.getItem(getUserKey(`custom_${actualDateStr}`));
+    targetCustomLogs = savedCustomLogs ? JSON.parse(savedCustomLogs) : {};
+  }
+  
+  let actionDescription = "";
+  if (reminder.targetType === "medicine") {
+    if (!targetMeds.includes(reminder.targetId)) {
+      targetMeds.push(reminder.targetId);
+    }
+    actionDescription = "taken";
+  } else {
+    const tracker = state.customTrackers.find(t => t.id === reminder.targetId);
+    if (tracker) {
+      if (tracker.type === "checkbox") {
+        targetCustomLogs[reminder.targetId] = true;
+        actionDescription = "completed";
+      } else {
+        const currentVal = parseInt(targetCustomLogs[reminder.targetId] || 0);
+        targetCustomLogs[reminder.targetId] = currentVal + 1;
+        actionDescription = "incremented (+1)";
+      }
+    } else {
+      targetCustomLogs[reminder.targetId] = true;
+      actionDescription = "completed";
+    }
+  }
+  
+  if (isToday) {
+    state.takenMedicines = targetMeds;
+    state.customLogs = targetCustomLogs;
+    saveDayData();
+    renderAll();
+  } else {
+    localStorage.setItem(getUserKey(`medicines_${actualDateStr}`), JSON.stringify(targetMeds));
+    localStorage.setItem(getUserKey(`custom_${actualDateStr}`), JSON.stringify(targetCustomLogs));
+    showToast(`Logged for today (${actualDateStr}): ${reminder.targetName} ${actionDescription}!`);
+  }
+  
+  playSuccessChime();
+  showToast(`✓ ${reminder.targetName} marked as ${actionDescription}! Success chime played.`);
+}
+
+// 4. HTML5 Desktop Notifications API
+function requestNotificationPermission() {
+  if ("Notification" in window) {
+    if (Notification.permission === "default") {
+      Notification.requestPermission();
+    }
+  }
+}
+
+// Show desktop notifications inside service worker environment or client window
+function showDesktopNotification(reminder) {
+  if (!("Notification" in window)) return;
+  
+  if (Notification.permission === "granted") {
+    let bodyText = "";
+    if (reminder.targetType === "medicine") {
+      const medicines = (state.profile && state.profile.medicines) ? state.profile.medicines : [];
+      const med = medicines.find(m => m.id === reminder.targetId);
+      bodyText = med ? `Time to take: ${med.name} (${med.dosage})` : `Time for medicine: ${reminder.targetName}`;
+    } else {
+      bodyText = `Time to complete habit: ${reminder.targetName}`;
+    }
+    
+    new Notification("Logster Schedule Alert! 🔔", {
+      body: bodyText,
+      icon: "manifest.json"
+    });
+  }
+}
+
+// 5. Dashboard timelines and modal rendering
+function renderRemindersTimeline() {
+  const container = document.getElementById("reminders-list-container");
+  if (!container) return;
+  container.innerHTML = "";
+  
+  const reminders = state.reminders || [];
+  
+  if (reminders.length === 0) {
+    container.innerHTML = `
+      <div class="empty-state" style="padding: 1.5rem 1rem; text-align: center; color: var(--text-muted);">
+        <i data-lucide="alarm-clock" class="empty-state-icon" style="width: 32px; height: 32px; margin-bottom: 0.5rem; opacity: 0.5; color: var(--text-muted);"></i>
+        <p style="font-size: 0.85rem; margin-bottom: 0.5rem;">No reminders scheduled for today.</p>
+        <span class="med-empty-link" id="timeline-add-reminder-link" style="font-size: 0.85rem; color: var(--accent); text-decoration: underline; cursor: pointer;">Add a daily reminder</span>
+      </div>
+    `;
+    
+    const link = document.getElementById("timeline-add-reminder-link");
+    if (link) {
+      link.addEventListener("click", () => {
+        showRemindersManagerModal();
+      });
+    }
+    lucide.createIcons();
+    return;
+  }
+  
+  const sortedReminders = [...reminders].sort((a, b) => a.time.localeCompare(b.time));
+  
+  sortedReminders.forEach(reminder => {
+    const isAct = reminder.active !== false;
+    
+    let isCompleted = false;
+    if (reminder.targetType === "medicine") {
+      isCompleted = state.takenMedicines.includes(reminder.targetId);
+    } else {
+      const dailyVal = state.customLogs[reminder.targetId];
+      const tracker = state.customTrackers.find(t => t.id === reminder.targetId);
+      if (tracker) {
+        if (tracker.type === "checkbox") {
+          isCompleted = !!dailyVal;
+        } else {
+          isCompleted = (dailyVal >= tracker.target);
+        }
+      }
+    }
+    
+    const timeDisplay = formatTimeAMPM(reminder.time);
+    
+    const el = document.createElement("div");
+    el.className = `reminder-timeline-item ${isCompleted ? 'completed' : ''} ${isAct ? '' : 'disabled'}`;
+    el.innerHTML = `
+      <div class="reminder-timeline-left">
+        <div class="reminder-timeline-time">${timeDisplay}</div>
+        <div class="reminder-timeline-dot"></div>
+      </div>
+      <div class="reminder-timeline-content">
+        <div class="reminder-timeline-info">
+          <span class="reminder-timeline-name">${reminder.targetName}</span>
+          <span class="reminder-timeline-type">${reminder.targetType === 'medicine' ? 'Medicine Timings' : 'Habit Routine'}</span>
+        </div>
+        <div class="reminder-timeline-status-badge ${isCompleted ? 'met' : (isAct ? 'pending' : 'off')}">
+          ${isCompleted ? 'Completed ✓' : (isAct ? 'Active' : 'Muted')}
+        </div>
+      </div>
+    `;
+    container.appendChild(el);
+  });
+  
+  lucide.createIcons();
+}
+
+function formatTimeAMPM(timeStr) {
+  const [hours, minutes] = timeStr.split(":");
+  let hrs = parseInt(hours);
+  const ampm = hrs >= 12 ? "PM" : "AM";
+  hrs = hrs % 12;
+  hrs = hrs ? hrs : 12;
+  return `${hrs}:${minutes} ${ampm}`;
+}
+
+function renderRemindersManagerList() {
+  const container = document.getElementById("modal-reminders-list");
+  if (!container) return;
+  container.innerHTML = "";
+  
+  const reminders = state.reminders || [];
+  
+  if (reminders.length === 0) {
+    container.innerHTML = `
+      <div style="font-size: 0.85rem; color: var(--text-muted); text-align: center; padding: 1.5rem 0;">
+        No reminders scheduled yet. Add one above!
+      </div>
+    `;
+    return;
+  }
+  
+  const sortedReminders = [...reminders].sort((a, b) => a.time.localeCompare(b.time));
+  
+  sortedReminders.forEach(reminder => {
+    const isAct = reminder.active !== false;
+    const timeDisplay = formatTimeAMPM(reminder.time);
+    
+    const item = document.createElement("div");
+    item.className = "modal-reminder-item";
+    item.innerHTML = `
+      <div class="modal-reminder-item-left">
+        <div class="modal-reminder-item-time">${timeDisplay}</div>
+        <div class="modal-reminder-item-info">
+          <strong style="color: ${isAct ? 'var(--text-light)' : 'var(--text-muted)'};">${reminder.targetName}</strong>
+          <span style="font-size: 0.75rem; color: var(--text-muted);">${reminder.targetType === 'medicine' ? 'Medicine' : 'Habit'}</span>
+        </div>
+      </div>
+      
+      <div class="modal-reminder-item-actions">
+        <!-- Enable / Disable Toggle -->
+        <span class="modal-reminder-toggle-active" title="${isAct ? 'Mute Alarm' : 'Activate Alarm'}" style="color: ${isAct ? 'var(--accent)' : 'var(--text-muted)'}; cursor: pointer; padding: 0.25rem;">
+          <i data-lucide="${isAct ? 'bell' : 'bell-off'}" style="width: 16px; height: 16px;"></i>
+        </span>
+        
+        <!-- Delete Button -->
+        <button type="button" class="modal-reminder-delete" title="Delete Reminder">
+          <i data-lucide="trash-2" style="width: 15px; height: 15px;"></i>
+        </button>
+      </div>
+    `;
+    
+    item.querySelector(".modal-reminder-toggle-active").addEventListener("click", () => {
+      reminder.active = !isAct;
+      saveReminders();
+      renderRemindersManagerList();
+      renderAll();
+      showToast(`Reminder for ${reminder.targetName} is now ${reminder.active ? 'active' : 'muted'}.`);
+    });
+    
+    item.querySelector(".modal-reminder-delete").addEventListener("click", () => {
+      state.reminders = state.reminders.filter(r => r.id !== reminder.id);
+      saveReminders();
+      renderRemindersManagerList();
+      renderAll();
+      showToast(`Deleted reminder for ${reminder.targetName}`);
+    });
+    
+    container.appendChild(item);
+  });
+  
+  lucide.createIcons();
+}
+
+function populateReminderTargetsSelect() {
+  const select = document.getElementById("reminder-target-select");
+  if (!select) return;
+  
+  select.innerHTML = `<option value="" disabled selected>Select a habit or medicine...</option>`;
+  
+  // Group 1: Medicines
+  const medicines = (state.profile && state.profile.medicines) ? state.profile.medicines : [];
+  if (medicines.length > 0) {
+    const medGroup = document.createElement("optgroup");
+    medGroup.label = "Medicines & Supplements";
+    
+    medicines.forEach(med => {
+      const opt = document.createElement("option");
+      opt.value = med.id;
+      opt.dataset.type = "medicine";
+      opt.dataset.name = med.name;
+      opt.textContent = `${med.name} (${med.dosage})`;
+      medGroup.appendChild(opt);
+    });
+    select.appendChild(medGroup);
+  }
+  
+  // Group 2: Habits
+  const activeTrackers = state.customTrackers ? state.customTrackers.filter(t => t.active !== false) : [];
+  if (activeTrackers.length > 0) {
+    const trackerGroup = document.createElement("optgroup");
+    trackerGroup.label = "Habit & Lifestyle Trackers";
+    
+    activeTrackers.forEach(tracker => {
+      const opt = document.createElement("option");
+      opt.value = tracker.id;
+      opt.dataset.type = "tracker";
+      opt.dataset.name = tracker.name;
+      opt.textContent = tracker.type === "checkbox" 
+        ? `${tracker.name} (Habit)` 
+        : `${tracker.name} (Target: ${tracker.target} ${tracker.unit})`;
+      trackerGroup.appendChild(opt);
+    });
+    select.appendChild(trackerGroup);
+  }
+}
+
+// 6. Manage modal overlays controllers
+function showRemindersManagerModal() {
+  populateReminderTargetsSelect();
+  renderRemindersManagerList();
+  
+  const modal = document.getElementById("reminders-manager-modal");
+  if (modal) modal.classList.add("active");
+  
+  const timeInput = document.getElementById("reminder-time-input");
+  if (timeInput && !timeInput.value) {
+    const now = new Date();
+    timeInput.value = now.toTimeString().substring(0, 5);
+  }
+  
+  requestNotificationPermission();
+}
+
+function hideRemindersManagerModal() {
+  const modal = document.getElementById("reminders-manager-modal");
+  if (modal) modal.classList.remove("active");
+}
+
+// --- PWA SERVICE WORKER & WEB PUSH CONTROLLER ---
+let isPushSubscribed = false;
+let swRegistration = null;
+
+function initPushNotifications() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    console.warn('Web Push Notifications are not supported in this browser.');
+    updatePushUI('unsupported');
+    return;
+  }
+
+  // Register sw.js
+  navigator.serviceWorker.register('sw.js')
+    .then((reg) => {
+      console.log('Logster Service Worker registered successfully:', reg);
+      swRegistration = reg;
+      
+      // Check if already subscribed to Push
+      return reg.pushManager.getSubscription();
+    })
+    .then((subscription) => {
+      isPushSubscribed = (subscription !== null);
+      updatePushUI(isPushSubscribed ? 'active' : 'inactive');
+      
+      if (isPushSubscribed) {
+        // Sync subscription with backend just to be sure
+        syncSubscriptionToBackend(subscription);
+      }
+    })
+    .catch((err) => {
+      console.error('Service Worker registration failed:', err);
+      updatePushUI('error');
+    });
+}
+
+function updatePushUI(status) {
+  const textEl = document.getElementById("push-status-text");
+  const btnEl = document.getElementById("btn-toggle-push");
+  const iconEl = document.getElementById("push-status-icon");
+  const barEl = document.querySelector(".push-status-bar");
+  
+  if (!textEl || !btnEl) return;
+  
+  if (status === 'active') {
+    isPushSubscribed = true;
+    textEl.textContent = "Background Push: Active";
+    btnEl.innerHTML = `<i data-lucide="bell-off" style="width: 14px;"></i><span>Disable Alerts</span>`;
+    if (iconEl) iconEl.style.color = "var(--primary)";
+    if (barEl) {
+      barEl.style.background = "rgba(16, 185, 129, 0.04)";
+      barEl.style.borderColor = "rgba(16, 185, 129, 0.15)";
+    }
+  } else if (status === 'inactive') {
+    isPushSubscribed = false;
+    textEl.textContent = "Background Push: Disabled";
+    btnEl.innerHTML = `<i data-lucide="bell" style="width: 14px;"></i><span>Enable Alerts</span>`;
+    if (iconEl) iconEl.style.color = "var(--accent)";
+    if (barEl) {
+      barEl.style.background = "rgba(245, 158, 11, 0.04)";
+      barEl.style.borderColor = "rgba(245, 158, 11, 0.15)";
+    }
+  } else if (status === 'unsupported') {
+    textEl.textContent = "Push Alerts: Not Supported";
+    btnEl.style.display = "none";
+    if (iconEl) iconEl.style.color = "var(--text-muted)";
+  } else {
+    textEl.textContent = "Push Alerts: Connection Error";
+    btnEl.innerHTML = `<span>Retry</span>`;
+  }
+  
+  lucide.createIcons();
+}
+
+function urlB64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding)
+    .replace(/\-/g, '+')
+    .replace(/_/g, '/');
+  
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+function syncSubscriptionToBackend(subscription) {
+  return fetch('/api/subscribe', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      username: state.currentUser || 'guest',
+      subscription: subscription
+    })
+  });
+}
+
+function subscribeUserToPush() {
+  if (!swRegistration) return;
+  
+  // 1. Fetch public VAPID key dynamically from backend GET /api/subscribe
+  fetch('/api/subscribe')
+    .then(res => res.json())
+    .then(data => {
+      const publicKey = data.publicKey;
+      const convertedKey = urlB64ToUint8Array(publicKey);
+      
+      // 2. Subscribe using pushManager
+      return swRegistration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: convertedKey
+      });
+    })
+    .then(subscription => {
+      console.log('User subscribed successfully:', subscription);
+      
+      // 3. Sync to backend
+      return syncSubscriptionToBackend(subscription);
+    })
+    .then(() => {
+      updatePushUI('active');
+      showToast('✓ Background push notifications enabled! Test alert queued.');
+      
+      // Trigger a test notification immediately
+      triggerTestPush();
+    })
+    .catch(err => {
+      console.error('Failed to subscribe user:', err);
+      showToast('Push permission denied or service offline.', true);
+      updatePushUI('inactive');
+    });
+}
+
+function unsubscribeUserFromPush() {
+  if (!swRegistration) return;
+  
+  swRegistration.pushManager.getSubscription()
+    .then(subscription => {
+      if (subscription) {
+        return subscription.unsubscribe();
+      }
+    })
+    .then(() => {
+      updatePushUI('inactive');
+      showToast('Background push notifications disabled.');
+    })
+    .catch(err => {
+      console.error('Error unsubscribing:', err);
+      showToast('Error disabling push notifications.', true);
+    });
+}
+
+function triggerTestPush() {
+  fetch('/api/trigger-push', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      username: state.currentUser || 'guest',
+      title: 'Logster Background Push Active! 🚀',
+      body: 'Notifications are now running in the background. Close the browser tab and test!'
+    })
+  }).catch(e => console.warn('Test push failed (offline):', e));
 }
