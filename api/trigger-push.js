@@ -72,7 +72,7 @@ module.exports = (req, res) => {
     const payload = JSON.stringify({
       title: title || 'Logster Alert! 🔔',
       body: body || 'Time to complete your scheduled habit or take medicine!',
-      icon: 'manifest.json',
+      icon: 'https://img.icons8.com/color/192/000000/apple.png',
       data: data || { url: '/' }
     });
 

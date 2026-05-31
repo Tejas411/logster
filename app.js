@@ -38,13 +38,52 @@ document.addEventListener("DOMContentLoaded", () => {
   lucide.createIcons();
 });
 
+// --- HYBRID PLATFORM NATIVE STORAGE BRIDGE ---
+const isNativeApp = typeof window !== 'undefined' && !!window.Capacitor;
+
+async function getStorageItem(key) {
+  if (isNativeApp && window.Capacitor.Plugins && window.Capacitor.Plugins.Preferences) {
+    try {
+      const { value } = await window.Capacitor.Plugins.Preferences.get({ key });
+      return value;
+    } catch (e) {
+      console.error("Capacitor Preferences get error:", e);
+    }
+  }
+  return localStorage.getItem(key);
+}
+
+async function setStorageItem(key, value) {
+  if (isNativeApp && window.Capacitor.Plugins && window.Capacitor.Plugins.Preferences) {
+    try {
+      await window.Capacitor.Plugins.Preferences.set({ key, value });
+      return;
+    } catch (e) {
+      console.error("Capacitor Preferences set error:", e);
+    }
+  }
+  localStorage.setItem(key, value);
+}
+
+async function removeStorageItem(key) {
+  if (isNativeApp && window.Capacitor.Plugins && window.Capacitor.Plugins.Preferences) {
+    try {
+      await window.Capacitor.Plugins.Preferences.remove({ key });
+      return;
+    } catch (e) {
+      console.error("Capacitor Preferences remove error:", e);
+    }
+  }
+  localStorage.removeItem(key);
+}
+
 // --- DYNAMIC STORAGE KEY HELPERS ---
 function getUserKey(baseKey) {
   const username = state.currentUser || "guest";
   return `logster_user_${username}_${baseKey}`;
 }
 
-function initApp() {
+async function initApp() {
   // Setup Event Listeners at the start so that forms, overlays, and controls are active
   setupEventListeners();
 
@@ -109,7 +148,7 @@ function initApp() {
   renderUserSessionHeader();
 
   // Load user profile
-  const savedProfile = localStorage.getItem(getUserKey("profile"));
+  const savedProfile = await getStorageItem(getUserKey("profile"));
   if (savedProfile) {
     state.profile = JSON.parse(savedProfile);
   } else {
@@ -122,36 +161,36 @@ function initApp() {
   state.selectedDate = todayStr;
   
   // Track active date for auto-reset detection
-  const lastActiveDate = localStorage.getItem(getUserKey("last_active_date"));
+  const lastActiveDate = await getStorageItem(getUserKey("last_active_date"));
   if (lastActiveDate && lastActiveDate !== todayStr) {
     showToast(`Welcome back, ${state.currentUser}! Starting fresh for today, ${todayStr}.`);
   }
-  localStorage.setItem(getUserKey("last_active_date"), todayStr);
+  await setStorageItem(getUserKey("last_active_date"), todayStr);
 
   // Initialize day index list
-  let daysIndex = localStorage.getItem(getUserKey("days_index"));
+  let daysIndex = await getStorageItem(getUserKey("days_index"));
   if (daysIndex) {
     state.availableDays = JSON.parse(daysIndex);
   } else {
     state.availableDays = [todayStr];
-    localStorage.setItem(getUserKey("days_index"), JSON.stringify(state.availableDays));
+    await setStorageItem(getUserKey("days_index"), JSON.stringify(state.availableDays));
   }
 
   if (!state.availableDays.includes(todayStr)) {
     state.availableDays.unshift(todayStr); // Add today to front of list
-    localStorage.setItem(getUserKey("days_index"), JSON.stringify(state.availableDays));
+    await setStorageItem(getUserKey("days_index"), JSON.stringify(state.availableDays));
   }
 
   // Load trackers definitions
-  const savedTrackers = localStorage.getItem(getUserKey("trackers"));
+  const savedTrackers = await getStorageItem(getUserKey("trackers"));
   state.customTrackers = savedTrackers ? JSON.parse(savedTrackers) : [];
 
   // Load reminders definitions
-  const savedReminders = localStorage.getItem(getUserKey("reminders"));
+  const savedReminders = await getStorageItem(getUserKey("reminders"));
   state.reminders = savedReminders ? JSON.parse(savedReminders) : [];
 
   // Load state logs for active date
-  loadDayData(state.selectedDate);
+  await loadDayData(state.selectedDate);
 
   // Event listeners bound at the start of initApp
 
@@ -176,34 +215,34 @@ function getLocalDateString(date) {
 }
 
 // --- DATA MANAGEMENT ---
-function loadDayData(dateStr) {
+async function loadDayData(dateStr) {
   // Load logs
-  const savedLogs = localStorage.getItem(getUserKey(`log_${dateStr}`));
+  const savedLogs = await getStorageItem(getUserKey(`log_${dateStr}`));
   state.loggedItems = savedLogs ? JSON.parse(savedLogs) : [];
 
   // Load water
-  const savedWater = localStorage.getItem(getUserKey(`water_${dateStr}`));
+  const savedWater = await getStorageItem(getUserKey(`water_${dateStr}`));
   state.waterIntake = savedWater ? parseInt(savedWater) : 0;
 
   // Load taken medicines
-  const savedMeds = localStorage.getItem(getUserKey(`medicines_${dateStr}`));
+  const savedMeds = await getStorageItem(getUserKey(`medicines_${dateStr}`));
   state.takenMedicines = savedMeds ? JSON.parse(savedMeds) : [];
 
   // Load custom trackers daily values log
-  const savedCustomLogs = localStorage.getItem(getUserKey(`custom_${dateStr}`));
+  const savedCustomLogs = await getStorageItem(getUserKey(`custom_${dateStr}`));
   state.customLogs = savedCustomLogs ? JSON.parse(savedCustomLogs) : {};
 
   // Load triggered reminders for active date
-  const savedTriggered = localStorage.getItem(getUserKey(`triggered_reminders_${dateStr}`));
+  const savedTriggered = await getStorageItem(getUserKey(`triggered_reminders_${dateStr}`));
   state.triggeredReminders = savedTriggered ? JSON.parse(savedTriggered) : {};
 }
 
-function saveDayData() {
-  localStorage.setItem(getUserKey(`log_${state.selectedDate}`), JSON.stringify(state.loggedItems));
-  localStorage.setItem(getUserKey(`water_${state.selectedDate}`), state.waterIntake.toString());
-  localStorage.setItem(getUserKey(`medicines_${state.selectedDate}`), JSON.stringify(state.takenMedicines));
-  localStorage.setItem(getUserKey(`custom_${state.selectedDate}`), JSON.stringify(state.customLogs));
-  localStorage.setItem(getUserKey(`triggered_reminders_${state.selectedDate}`), JSON.stringify(state.triggeredReminders));
+async function saveDayData() {
+  await setStorageItem(getUserKey(`log_${state.selectedDate}`), JSON.stringify(state.loggedItems));
+  await setStorageItem(getUserKey(`water_${state.selectedDate}`), state.waterIntake.toString());
+  await setStorageItem(getUserKey(`medicines_${state.selectedDate}`), JSON.stringify(state.takenMedicines));
+  await setStorageItem(getUserKey(`custom_${state.selectedDate}`), JSON.stringify(state.customLogs));
+  await setStorageItem(getUserKey(`triggered_reminders_${state.selectedDate}`), JSON.stringify(state.triggeredReminders));
 }
 
 // --- PROFILE & TARGETS COMPUTATION ---
@@ -902,7 +941,7 @@ function renderTempMedicines() {
 // --- EVENT LISTENERS ---
 function setupEventListeners() {
   // Save profile onboarding form
-  document.getElementById("onboarding-form").addEventListener("submit", (e) => {
+  document.getElementById("onboarding-form").addEventListener("submit", async (e) => {
     e.preventDefault();
 
     const name = document.getElementById("profile-name").value;
@@ -917,10 +956,10 @@ function setupEventListeners() {
     // Save custom trackers from the manager
     const trackers = window.tempTrackers || [];
     state.customTrackers = trackers;
-    localStorage.setItem(getUserKey("trackers"), JSON.stringify(state.customTrackers));
+    await setStorageItem(getUserKey("trackers"), JSON.stringify(state.customTrackers));
 
     state.profile = { name, age, sex, weight, height, activity, goal, medicines };
-    localStorage.setItem(getUserKey("profile"), JSON.stringify(state.profile));
+    await setStorageItem(getUserKey("profile"), JSON.stringify(state.profile));
 
     hideOnboardingModal();
     showToast("Profile settings and custom trackers updated successfully!");
@@ -1056,16 +1095,16 @@ function setupEventListeners() {
   // History Date Picker change listener
   const datePicker = document.getElementById("date-picker");
   if (datePicker) {
-    datePicker.addEventListener("change", (e) => {
+    datePicker.addEventListener("change", async (e) => {
       state.selectedDate = e.target.value;
       
       // Keep track of day in index
       if (!state.availableDays.includes(state.selectedDate)) {
         state.availableDays.unshift(state.selectedDate);
-        localStorage.setItem(getUserKey("days_index"), JSON.stringify(state.availableDays));
+        await setStorageItem(getUserKey("days_index"), JSON.stringify(state.availableDays));
       }
       
-      loadDayData(state.selectedDate);
+      await loadDayData(state.selectedDate);
       renderAll();
       showToast(`Loaded journal logs for: ${state.selectedDate}`);
     });
@@ -1627,8 +1666,8 @@ function renderTempTrackers() {
 
 // --- DAILY SCHEDULE & REMINDERS CONTROLLER ---
 
-function saveReminders() {
-  localStorage.setItem(getUserKey("reminders"), JSON.stringify(state.reminders));
+async function saveReminders() {
+  await setStorageItem(getUserKey("reminders"), JSON.stringify(state.reminders));
 }
 
 // 1. Audio Synthesis Engines (Zero-dependency Web Audio API)
@@ -1879,10 +1918,32 @@ function showDesktopNotification(reminder) {
       bodyText = `Time to complete habit: ${reminder.targetName}`;
     }
     
-    new Notification("Logster Schedule Alert! 🔔", {
+    const title = "Logster Schedule Alert! 🔔";
+    const options = {
       body: bodyText,
-      icon: "manifest.json"
-    });
+      icon: "https://img.icons8.com/color/192/000000/apple.png",
+      badge: "https://img.icons8.com/color/192/000000/apple.png"
+    };
+
+    // Use service worker registration if available to avoid Illegal constructor error on Android
+    if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+      navigator.serviceWorker.ready.then((registration) => {
+        registration.showNotification(title, options);
+      }).catch((err) => {
+        console.error("Failed to show notification via service worker:", err);
+        try {
+          new Notification(title, options);
+        } catch (e) {
+          console.error("Failed to show fallback desktop notification:", e);
+        }
+      });
+    } else {
+      try {
+        new Notification(title, options);
+      } catch (e) {
+        console.error("Failed to show desktop notification:", e);
+      }
+    }
   }
 }
 
@@ -2202,10 +2263,42 @@ function syncSubscriptionToBackend(subscription) {
 }
 
 function subscribeUserToPush() {
-  if (!swRegistration) return;
-  
+  if (!("Notification" in window)) {
+    showToast("Push notifications are not supported in this browser.", true);
+    return;
+  }
+
+  // Request permission immediately inside the user gesture context!
+  Notification.requestPermission()
+    .then((permission) => {
+      if (permission !== "granted") {
+        throw new Error("Notification permission not granted.");
+      }
+
+      // If service worker registration is not set yet, retrieve it
+      if (!swRegistration) {
+        if ("serviceWorker" in navigator) {
+          return navigator.serviceWorker.ready.then((reg) => {
+            swRegistration = reg;
+            return doPushSubscription();
+          });
+        } else {
+          throw new Error("Service Worker not supported.");
+        }
+      } else {
+        return doPushSubscription();
+      }
+    })
+    .catch((err) => {
+      console.error("Failed to subscribe user:", err);
+      showToast("Push permission denied or service offline.", true);
+      updatePushUI("inactive");
+    });
+}
+
+function doPushSubscription() {
   // 1. Fetch public VAPID key dynamically from backend GET /api/subscribe
-  fetch('/api/subscribe')
+  return fetch('/api/subscribe')
     .then(res => res.json())
     .then(data => {
       const publicKey = data.publicKey;
@@ -2229,11 +2322,6 @@ function subscribeUserToPush() {
       
       // Trigger a test notification immediately
       triggerTestPush();
-    })
-    .catch(err => {
-      console.error('Failed to subscribe user:', err);
-      showToast('Push permission denied or service offline.', true);
-      updatePushUI('inactive');
     });
 }
 

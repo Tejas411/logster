@@ -1,12 +1,23 @@
 // Logster PWA Service Worker for Background Web Push Notifications
 
+// Install Event: Skip waiting to activate immediately
+self.addEventListener("install", (event) => {
+  self.skipWaiting();
+});
+
+// Activate Event: Claim control of all active clients immediately
+self.addEventListener("activate", (event) => {
+  event.waitUntil(self.clients.claim());
+});
+
 // 1. Push Event Listener (Runs in background even when browser is closed)
 self.addEventListener("push", (event) => {
   let title = "Logster Alert! 🔔";
+  const defaultIcon = "https://img.icons8.com/color/192/000000/apple.png";
   let options = {
     body: "Time for your scheduled routine!",
-    icon: "manifest.json",
-    badge: "manifest.json",
+    icon: defaultIcon,
+    badge: defaultIcon,
     vibrate: [200, 100, 200],
     data: {
       url: "/"
@@ -19,7 +30,12 @@ self.addEventListener("push", (event) => {
       const data = event.data.json();
       title = data.title || title;
       options.body = data.body || options.body;
-      if (data.icon) options.icon = data.icon;
+      if (data.icon && data.icon !== "manifest.json") {
+        options.icon = data.icon;
+      }
+      if (data.badge && data.badge !== "manifest.json") {
+        options.badge = data.badge;
+      }
       if (data.data) options.data = data.data;
     } catch (e) {
       // Fallback to raw text payload if not JSON
